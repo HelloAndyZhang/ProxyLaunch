@@ -98,7 +98,7 @@ package struct LaunchService: Sendable {
 
   func report(_ state: SessionState, launched: Bool) -> LaunchResult {
     switch state {
-    case .matched: return .success(adapter?.matchedMessage ?? "已确认应用收到代理设置。实际流量是否使用代理，取决于应用自身。")
+    case .matched: return .success("代理配置正常")
     case .pending(let message): return .info(message)
     case .issue(let message): return .warning(message)
     case .bypassChanged: return .info("代理地址匹配，仅代理例外有变化。下次通过 ProxyLaunch 启动时会应用新例外。")

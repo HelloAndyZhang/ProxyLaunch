@@ -15,8 +15,6 @@ struct CodexAdapter: AppAdapter {
     return env
   }
 
-  let matchedMessage = "主程序和 Codex 会话后台均已收到代理设置。"
-
   static func match(_ client: Client) -> CodexAdapter? {
     guard let id = client.bundleID, bundleIDs.contains(id) else { return nil }
     let cli = client.app.appendingPathComponent(

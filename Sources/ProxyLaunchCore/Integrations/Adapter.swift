@@ -5,7 +5,6 @@ protocol AppAdapter: Sendable {
   func environment(for proxy: Proxy) -> [String: String]
   func diagnose(proxy: Proxy) -> LaunchResult
   func session(root: pid_t, process: ProcessService) -> SessionState
-  var matchedMessage: String { get }
 }
 
 /// 静态指定内置适配，不需要注册表和动态加载。

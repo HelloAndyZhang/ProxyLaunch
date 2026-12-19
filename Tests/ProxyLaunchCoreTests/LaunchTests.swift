@@ -116,6 +116,7 @@ final class LaunchTests: XCTestCase {
         if actual == .matched { break }
       }
       XCTAssert(actual == .matched, "Unexpected fixture status \(actual)")
+      XCTAssertEqual(service.report(actual, launched: false), .success("代理配置正常"))
       let pid = try XCTUnwrap(ProcessService.running(generic)?.processIdentifier)
       let snapshot = ProcessService(proxy: settings)
       let expectedFlag = service.adapter != nil
