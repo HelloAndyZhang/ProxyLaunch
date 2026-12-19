@@ -60,23 +60,38 @@ final class CodexAdapterTests: XCTestCase {
     let fm = FileManager.default
     let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? fm.removeItem(at: root) }
-    for id in ["com.openai.codex", "local.proxylaunch.tests.other"] {
+    for id in ["com.openai.codex", "com.openai.chat", "local.proxylaunch.tests.other"] {
       let app = root.appendingPathComponent(id + ".app")
       let dir = app.appendingPathComponent("Contents")
       let cli = dir.appendingPathComponent("Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
       try fm.createDirectory(at: cli.deletingLastPathComponent(), withIntermediateDirectories: true)
       let client = Client(app: app.resolvingSymlinksInPath(), bundleID: id)
       XCTAssertNil(AdapterLayer.match(client))
+      XCTAssertFalse(LaunchMode.automatic.usesChromium(for: client))
       try Data().write(to: cli)
       try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli.path)
+      let isCodex = id == "com.openai.codex" || id == "com.openai.chat"
+      var profile = Profile(client)
       for mode in [LaunchMode.automatic, .environment, .chromium] {
-        let service = LaunchService(
-          client: client,
-          proxy: Proxy(port: 7897, bypass: "localhost", chromium: mode.usesChromium(for: client)))
+        profile.launchMode = mode
+        let proxy = try XCTUnwrap(
+          profile.proxy(for: client, systemPort: 7897, systemBypass: "localhost"))
+        let service = LaunchService(client: client, proxy: proxy)
+        let useFlags = mode == .chromium || (mode == .automatic && isCodex)
         XCTAssertEqual(
-          service.environment["NODE_USE_ENV_PROXY"], id == "com.openai.codex" ? "1" : nil)
+          proxy.appArguments,
+          useFlags
+            ? [
+              "--proxy-server=http://127.0.0.1:7897", "--proxy-bypass-list=localhost",
+            ] : [])
+        XCTAssertEqual(service.environment["NODE_USE_ENV_PROXY"], isCodex ? "1" : nil)
         XCTAssertEqual(service.environment["NO_PROXY"], "localhost")
       }
+      profile.launchMode = .automatic
+      profile.autoPort = false
+      profile.manualPort = "8888"
+      let manual = try XCTUnwrap(profile.proxy(for: client, systemPort: nil, systemBypass: ""))
+      XCTAssertEqual(manual.appArguments, isCodex ? ["--proxy-server=http://127.0.0.1:8888"] : [])
     }
   }
 }

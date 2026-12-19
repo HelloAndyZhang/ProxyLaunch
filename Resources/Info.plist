@@ -7,8 +7,8 @@
 <key>CFBundleIdentifier</key><string>local.proxylaunch.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Launcher.icns</string>
-<key>CFBundleShortVersionString</key><string>1.0.17</string>
-<key>CFBundleVersion</key><string>18</string>
+<key>CFBundleShortVersionString</key><string>1.0.20</string>
+<key>CFBundleVersion</key><string>21</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.3</string>

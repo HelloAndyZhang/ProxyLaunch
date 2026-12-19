@@ -19,7 +19,7 @@
 
 ## 启动与检测
 
-ProxyLaunch 在启动时根据应用标识识别 Chrome、Edge、Brave 和 Chromium，向这些浏览器额外传入 Chromium 代理参数。ChatGPT、Codex、Cursor、VS Code 和其他未识别应用默认使用环境变量。
+「自动识别」会为 Chrome、Edge、Brave、Chromium 和带内置 Codex CLI 的 ChatGPT、Codex 桌面客户端同时传入环境变量和 Chromium 代理参数。端口为 7897 时，内置浏览器会收到 `--proxy-server=http://127.0.0.1:7897`，代理例外跟随系统。Computer Use 操作独立的 Chrome 时，需要单独为 Chrome 配置代理。Cursor、VS Code 和其他未识别应用默认使用环境变量。
 
 选中应用后，可在主界面「启动方式」一栏直接点选「自动识别」「环境变量」或「Chromium 参数」。设置按应用自动保存，下次从 ProxyLaunch 启动时生效。选回「自动识别」即可清除手动选择。
 

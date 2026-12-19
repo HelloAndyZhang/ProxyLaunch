@@ -14,7 +14,9 @@ package enum LaunchMode: String, Codable {
   package func usesChromium(for client: Client?) -> Bool {
     switch self {
     case .automatic:
-      return Self.usesBrowserFlags(bundleID: client?.bundleID)
+      guard let client else { return false }
+      // 带 Codex 的桌面客户端还需要为内置浏览器传入 Chromium 代理参数。
+      return Self.usesBrowserFlags(bundleID: client.bundleID) || CodexAdapter.match(client) != nil
     case .environment: return false
     case .chromium: return true
     }

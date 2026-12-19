@@ -24,7 +24,7 @@ struct LaunchOptionsView: View {
     switch mode {
     case .automatic:
       return mode.usesChromium(for: client)
-        ? "已识别为 Chromium 浏览器，将同时传入环境变量和代理参数。"
+        ? "将同时传入代理环境变量和 Chromium 代理参数。"
         : "此应用将使用环境变量设置代理。"
     case .environment:
       return "仅传入代理环境变量。"

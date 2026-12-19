@@ -4,16 +4,27 @@ import XCTest
 @testable import ProxyLaunchCore
 
 final class LaunchTests: XCTestCase {
-  func testLaunchModeFeedback() {
+  func testProxyFeedback() {
     let client = Client(app: URL(fileURLWithPath: "/Applications/Mock.app"), bundleID: nil)
     let service = LaunchService(client: client, proxy: Proxy(port: 7890, bypass: ""))
+    XCTAssertEqual(service.status(for: .matched), ProxyStatus(title: "代理配置正常", tone: .success))
     XCTAssertEqual(
-      service.report(.modeMismatch, launched: false),
-      .info("启动方式已变更，重新启动应用后生效。"))
+      service.status(for: .unreadable), ProxyStatus(title: "暂时无法获取代理配置", tone: .info))
+    XCTAssertEqual(
+      service.status(for: .proxyMissing), ProxyStatus(title: "未使用当前代理配置", tone: .caution))
+    XCTAssertEqual(
+      service.status(for: .proxyMismatch), ProxyStatus(title: "代理配置已变更", tone: .caution))
+    XCTAssertEqual(
+      service.status(for: .modeMismatch),
+      ProxyStatus(title: "启动方式已变更", tone: .info, detail: "重新启动应用后生效。"))
+    for state in [SessionState.matched, .unreadable, .bypassChanged, .pending("等待会话")] {
+      XCTAssertEqual(service.launchResult(state), .status(service.status(for: state)))
+    }
     for state in [SessionState.proxyMissing, .proxyMismatch, .modeMismatch] {
-      guard case .warning = service.report(state, launched: state == .modeMismatch) else {
+      guard case .warning(let message) = service.launchResult(state) else {
         return XCTFail("应保留警告：\(state)")
       }
+      XCTAssertFalse(message.contains("重新启动"), "刚启动后不应提示反复重启")
     }
   }
 
@@ -73,7 +84,7 @@ final class LaunchTests: XCTestCase {
     XCTAssertFalse(original.isTerminated)
     XCTAssertEqual(ProcessService.instances(client), [original])
     let result = service.openAndCheck(restarting: original, timeout: 5)
-    guard case .success = result else { return XCTFail("重新启动失败 \(result)") }
+    XCTAssertEqual(result, .status(service.status(for: .matched)))
     let current = try XCTUnwrap(ProcessService.running(client))
     XCTAssertTrue(original.isTerminated)
     XCTAssertNotEqual(current.processIdentifier, original.processIdentifier)
@@ -117,7 +128,7 @@ final class LaunchTests: XCTestCase {
         if actual == .matched { break }
       }
       XCTAssert(actual == .matched, "Unexpected fixture status \(actual)")
-      XCTAssertEqual(service.report(actual, launched: false), .success("代理配置正常"))
+      XCTAssertEqual(service.inspect(), ProxyStatus(title: "代理配置正常", tone: .success))
       let pid = try XCTUnwrap(ProcessService.running(generic)?.processIdentifier)
       let snapshot = ProcessService(proxy: settings)
       let expectedFlag = service.adapter != nil

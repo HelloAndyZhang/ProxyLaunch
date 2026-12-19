@@ -1,6 +1,15 @@
 import AppKit
 
+package enum Tone: Equatable, Sendable { case info, caution, success }
+
+package struct ProxyStatus: Equatable, Sendable {
+  package let title: String
+  package let tone: Tone
+  package var detail: String? = nil
+}
+
 package enum LaunchResult: Equatable, Sendable {
+  case status(ProxyStatus)
   case success(String)
   case info(String)
   case warning(String)
@@ -36,8 +45,8 @@ package struct LaunchService: Sendable {
   }
 
   /// 自动检查只读取本机进程。选中应用、编辑端口时不触发联网诊断。
-  package func inspect() -> LaunchResult {
-    report(state(), launched: false)
+  package func inspect() -> ProxyStatus {
+    status(for: state())
   }
 
   package func diagnose() -> LaunchResult {
@@ -59,7 +68,7 @@ package struct LaunchService: Sendable {
     restarting target: NSRunningApplication?, timeout: TimeInterval = 30
   ) -> LaunchResult {
     if let target {
-      guard !ProcessService.competing(client) else { return report(.other, launched: false) }
+      guard !ProcessService.competing(client) else { return launchResult(.other) }
       // 诊断期间应用可能已自行重启。只向用户点击时选中的那个实例发送退出请求。
       guard !target.isTerminated, ProcessService.instances(client) == [target] else {
         return .warning("运行实例已变化或存在多个实例，已取消重新启动。")
@@ -73,7 +82,7 @@ package struct LaunchService: Sendable {
         Thread.sleep(forTimeInterval: 0.1)
       }
     }
-    guard !ProcessService.competing(client) else { return report(.other, launched: false) }
+    guard !ProcessService.competing(client) else { return launchResult(.other) }
     guard ProcessService.running(client) == nil else {
       return .info("应用已在运行，未重复启动。请确认当前配置。")
     }
@@ -85,31 +94,44 @@ package struct LaunchService: Sendable {
       case .pending, .absent:
         Thread.sleep(forTimeInterval: 0.5)
         result = state()
-      default: return report(result, launched: true)
+      default: return launchResult(result)
       }
     }
-    return report(result, launched: true)
+    return launchResult(result)
   }
 
-  func report(_ state: SessionState, launched: Bool) -> LaunchResult {
+  func status(for state: SessionState) -> ProxyStatus {
     switch state {
-    case .matched: return .success("代理配置正常")
-    case .pending(let message): return .info(message)
-    case .issue(let message): return .warning(message)
-    case .bypassChanged: return .info("代理地址匹配，仅代理例外有变化。下次通过 ProxyLaunch 启动时会应用新例外。")
-    case .proxyMissing:
-      return .warning(
-        launched
-          ? "应用已启动，但没有保留完整的代理设置。请检查应用是否支持当前启动方式。"
-          : "应用未收到完整的代理设置。请保存工作后点击「重新启动」。")
-    case .proxyMismatch: return .warning("代理地址或端口与当前配置不一致。请确认端口，保存工作后点击「重新启动」。")
+    case .matched: return ProxyStatus(title: "代理配置正常", tone: .success)
+    case .pending(let message):
+      return ProxyStatus(title: "等待会话启动", tone: .info, detail: message)
+    case .issue(let message):
+      return ProxyStatus(title: "代理设置不完整", tone: .caution, detail: message)
+    case .bypassChanged:
+      return ProxyStatus(
+        title: "代理例外已变更", tone: .info, detail: "下次通过 ProxyLaunch 启动时会应用新例外。")
+    case .proxyMissing: return ProxyStatus(title: "未使用当前代理配置", tone: .caution)
+    case .proxyMismatch: return ProxyStatus(title: "代理配置已变更", tone: .caution)
     case .modeMismatch:
-      // 刚启动后仍不匹配时，避免提示用户反复重启。
-      if launched { return .warning("应用已启动，但启动参数与所选方式不一致。请确认应用是否支持该方式。") }
-      return .info("启动方式已变更，重新启动应用后生效。")
-    case .unreadable: return .warning("无法自动确认代理是否生效，请在代理软件的连接记录中查看。")
+      return ProxyStatus(title: "启动方式已变更", tone: .info, detail: "重新启动应用后生效。")
+    case .unreadable: return ProxyStatus(title: "暂时无法获取代理配置", tone: .info)
+    case .other:
+      return ProxyStatus(title: "同名应用正在运行", tone: .caution, detail: "请先退出另一个位置的同名应用。")
+    case .absent: return ProxyStatus(title: "未检测到目标进程", tone: .caution)
+    }
+  }
+
+  // 启动后仍有异常时保留具体原因，避免提示用户反复重启。
+  func launchResult(_ state: SessionState) -> LaunchResult {
+    switch state {
+    case .issue(let message): return .warning(message)
+    case .proxyMissing:
+      return .warning("应用已启动，但没有保留完整的代理设置。请检查应用是否支持当前启动方式。")
+    case .proxyMismatch: return .warning("应用已启动，但代理地址或端口与当前配置不一致。请核对代理设置。")
+    case .modeMismatch: return .warning("应用已启动，但启动参数与所选方式不一致。请确认应用是否支持该方式。")
     case .other: return .warning("另一个位置的同名应用正在运行。请先退出它再试。")
     case .absent: return .warning("未检测到目标进程。请检查应用是否正常打开。")
+    default: return .status(status(for: state))
     }
   }
 }

@@ -71,6 +71,17 @@ private struct Tile: View {
   }
 }
 
+private struct StatusIcon: View {
+  let tone: Tone
+  var body: some View {
+    switch tone {
+    case .success: Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+    case .caution: Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+    case .info: Image(systemName: "info.circle")
+    }
+  }
+}
+
 struct MainView: View {
   @Environment(\.colorScheme) private var scheme
   private var muted: Color { scheme == .dark ? .secondary : Color(white: 0.39) }
@@ -144,11 +155,18 @@ struct MainView: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 7) {
         Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high).frame(
-          width: 29, height: 29)
-        Text("ProxyLaunch").font(.system(size: 16, weight: .bold))
-      }.padding(.horizontal, 14).padding(.top, 43)
+          width: 48, height: 48)
+        VStack(alignment: .leading, spacing: 2) {
+          Text("ProxyLaunch").font(.system(size: 16, weight: .bold))
+          if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
+            as? String
+          {
+            Text("v\(version)").font(.system(size: 12)).foregroundColor(muted)
+          }
+        }
+      }.padding(.horizontal, 14).padding(.top, 30)
       Text("应用列表").font(.system(size: 12, weight: .medium))
-        .foregroundColor(muted).padding(.horizontal, 19).padding(.top, 19).padding(.bottom, 8)
+        .foregroundColor(muted).padding(.horizontal, 19).padding(.top, 13).padding(.bottom, 8)
       ScrollViewReader { reader in
         ScrollView {
           LazyVStack(spacing: 3) {
@@ -204,8 +222,17 @@ struct MainView: View {
           .lineLimit(1).help(p.path)
         HStack(spacing: 6) {
           Circle().fill(model.running ? Color.green : muted.opacity(0.5)).frame(width: 7, height: 7)
-          Text(model.running ? "运行中" : "未启动").font(.callout).foregroundColor(muted)
+          Text(model.running ? "运行中" : "未启动")
+          if model.running, let status = model.proxyStatus {
+            Text("·").accessibilityHidden(true)
+            HStack(spacing: 4) {
+              StatusIcon(tone: status.tone)
+              Text(status.title)
+            }
+            .help(status.detail ?? status.title)
+          }
         }
+        .font(.callout).foregroundColor(muted).lineLimit(1)
       }
       Spacer(minLength: 8)
       // 重启会请求退出当前进程，输入端口时按回车不能触发重启。
@@ -220,7 +247,7 @@ struct MainView: View {
           }
           Text(model.running ? "重新启动" : "启动应用")
         }
-      }.buttonStyle(ActionStyle(primary: true))
+      }.buttonStyle(ActionStyle(primary: true)).fixedSize()
         .keyboardShortcut(model.running ? nil : .defaultAction)
         .help(model.running ? "请先保存工作。代理检测通过后会请求应用正常退出并重新启动。" : "使用当前代理设置启动应用")
     }
@@ -293,13 +320,7 @@ struct MainView: View {
   }
   private var feedback: some View {
     HStack(alignment: .top, spacing: 6) {
-      Image(
-        systemName: model.tone == .success
-          ? "checkmark.circle.fill"
-          : model.tone == .caution ? "exclamationmark.triangle.fill" : "info.circle"
-      )
-      .foregroundColor(
-        model.tone == .success ? Color.green : model.tone == .caution ? .orange : muted)
+      StatusIcon(tone: model.tone).foregroundColor(muted)
       Text(model.message)
         .font(.callout).foregroundColor(muted).fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
