@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>ProxyLaunch</string>
+<key>CFBundleDisplayName</key><string>ProxyLaunch</string>
+<key>CFBundleExecutable</key><string>ProxyLaunch</string>
+<key>CFBundleIdentifier</key><string>local.proxylaunch.desktop</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>Launcher.icns</string>
+<key>CFBundleShortVersionString</key><string>1.0.15</string>
+<key>CFBundleVersion</key><string>16</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSMultipleInstancesProhibited</key><true/>
+<key>NSHumanReadableCopyright</key><string>ProxyLaunch · macOS 应用代理启动器</string>
+</dict></plist>
