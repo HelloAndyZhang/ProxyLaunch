@@ -1,0 +1,3 @@
+interface:
+  display_name: "ProxyLaunch 浏览器助手"
+  short_description: "让 AI 在小盾牌开启时通过 Computer Use 操作 Chrome"

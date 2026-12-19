@@ -36,6 +36,25 @@
 
 选中运行中的应用、切回窗口或修改配置时，ProxyLaunch 会自动核对本机进程的代理配置和启动方式。Codex 会话后台的代理缺失、地址不匹配或无法读取会优先显示。
 
+## Codex 技能
+
+开启小盾牌后，即使网页已经在 Chrome 中打开，Computer Use 的浏览器接口也可能在连接标签页或读取页面时超时。因此，[proxy-launch 技能](skills/proxy-launch/SKILL.md) 默认使用**原生应用控制**，通过 macOS 辅助功能直接操作 Chrome 窗口，复用已有登录状态查询后台、读取网页或填写表单。
+
+操作 Chrome 无需安装 ProxyLaunch 应用，也无需调整小盾牌、TUN 或系统代理设置。
+
+在项目根目录运行以下命令安装或更新技能，然后新建 Codex 会话。
+
+```sh
+mkdir -p "$HOME/.agents/skills"
+cp -R skills/proxy-launch "$HOME/.agents/skills/"
+```
+
+可以对 Codex 说「用 `$proxy-launch` 在 Chrome 已登录的后台查看今天的订单总数」。网站能否访问仍取决于 Chrome 当前的网络和账号权限。
+
+普通 `node_repl` 访问外网前或外网请求超时后，技能会指导 Codex 同步配置并调用 `initProxy()`。它沿用已保存的开关，只影响当前 Node 会话。Computer Use 操作 Chrome 时跳过这一步。
+
+[Node 代理](skills/proxy-launch/references/proxy.md) 默认关闭，需要 Swift 工具链、本机 HTTP 代理和支持 `http.setGlobalProxyFromEnv` 的 Node 运行环境。在 ProxyLaunch 中添加 `/Applications/ChatGPT.app` 并配置端口后，可对 Codex 说「用 `$proxy-launch` 开启并验证 `node_repl` 代理」。
+
 ## 项目结构
 
 项目使用 Swift Package Manager，应用、测试和发布工具均使用 Swift 编写，无第三方包依赖。
@@ -67,6 +86,7 @@ ProxyLaunch/
 │   ├── ProxyLaunchCoreTests/          # XCTest 测试
 │   └── Fixtures/                      # 用于验证启动与子进程继承的模拟客户端
 ├── Resources/                         # macOS 应用的 Info.plist
+├── skills/proxy-launch/               # 可独立安装的 Codex 技能
 ├── Tools/                             # 图标生成、构建、签名与分发
 └── Docs/                              # 使用说明
 ```
