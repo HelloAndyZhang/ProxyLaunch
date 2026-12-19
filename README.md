@@ -1,13 +1,13 @@
 # ProxyLaunch
 
-在 macOS 上为不同的桌面应用设置各自的本机 HTTP 代理。使用 Swift、SwiftUI 和 AppKit 编写，面向 Apple 芯片，支持 macOS 13 及以上版本。运行时无需安装 Node.js 或 Python。
+在 macOS 上为不同的桌面应用设置各自的本机 HTTP 代理。使用 Swift、SwiftUI 和 AppKit 编写，面向 Apple 芯片，支持 macOS 13.3 及以上版本。运行时无需安装 Node.js 或 Python。
 
 ## 快速上手
 
 双击打开 DMG，将 `ProxyLaunch.app` 拖到「应用程序」文件夹。复制完成后推出磁盘映像，从「应用程序」打开 ProxyLaunch。
 
 1. 打开可信且符合单位要求的本机代理服务。ProxyLaunch 不提供代理服务器。
-2. 点左下角「添加应用」，或从访达把一个或多个 `.app` 拖到窗口。列表中的应用按实际路径去重。重新扫描可以找回常用应用。
+2. 点左下角「添加应用」，或从访达把一个或多个 `.app` 拖到窗口。列表中的应用按实际路径去重。首次使用时列表为空，以后只加载已保存的应用。
 3. 在右侧确认端口。代理例外统一跟随系统。启动方式默认自动识别。
 4. 在右上角点「启动应用」。应用已运行时，ProxyLaunch 会自动核对配置。如需应用更改，请保存工作后点「重新启动」。
 
@@ -55,7 +55,7 @@ ProxyLaunch/
 │   └── ProxyLaunchCore/               # 代理核心模块
 │       ├── Models/                    # 应用、配置、启动方式和代理规则
 │       ├── Services/
-│       │   ├── AppDiscovery.swift     # 应用发现
+│       │   ├── AppDiscovery.swift     # 应用路径校验
 │       │   ├── Launch.swift           # 启动流程
 │       │   ├── Process.swift          # 进程检查
 │       │   └── SystemProxy.swift      # 系统代理和端口检测

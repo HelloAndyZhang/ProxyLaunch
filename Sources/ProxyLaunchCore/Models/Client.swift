@@ -5,5 +5,5 @@ package struct Client: Equatable, Identifiable, Sendable {
   package let app: URL
   package var id: String { app.path }
   package var name: String { app.deletingPathExtension().lastPathComponent }
-  var bundleID: String? { Bundle(url: app)?.bundleIdentifier }
+  let bundleID: String?
 }

@@ -38,7 +38,7 @@ private final class Delegate: NSObject, NSApplicationDelegate {
     let content = NSHostingView(
       rootView: MainView().frame(minWidth: frame.width, minHeight: frame.height))
     content.sizingOptions = [.minSize]
-    if #available(macOS 13.3, *) { content.safeAreaRegions = [] }
+    content.safeAreaRegions = []
     window.contentView = content
     window.setFrame(frame, display: false)
     window.center()

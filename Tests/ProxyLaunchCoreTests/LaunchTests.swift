@@ -5,7 +5,7 @@ import XCTest
 
 final class LaunchTests: XCTestCase {
   func testLaunchModeFeedback() {
-    let client = Client(app: URL(fileURLWithPath: "/Applications/Mock.app"))
+    let client = Client(app: URL(fileURLWithPath: "/Applications/Mock.app"), bundleID: nil)
     let service = LaunchService(client: client, proxy: Proxy(port: 7890, bypass: ""))
     XCTAssertEqual(
       service.report(.modeMismatch, launched: false),
@@ -40,7 +40,9 @@ final class LaunchTests: XCTestCase {
     XCTAssertEqual(compiler.status, 0, compiler.text)
     let worker = bin.appendingPathComponent("fixture-worker")
     try fm.copyItem(at: binary, to: worker)
-    return try XCTUnwrap(AppDiscoveryService.find(app))
+    let client = try XCTUnwrap(AppDiscoveryService.find(app))
+    XCTAssertEqual(client.bundleID, plist["CFBundleIdentifier"] as? String)
+    return client
   }
 
   func testRestartOnlyAfterGracefulExit() async throws {
@@ -58,27 +60,26 @@ final class LaunchTests: XCTestCase {
       client: client, proxy: service.proxy,
       adapter: CodexAdapter(
         app: client.app, cli: client.app.appendingPathComponent("Contents/MacOS/fixture-worker")))
-    guard
-      case .warning = invalid.start(restarting: original, progress: { _ in XCTFail("预检失败不能退出应用") })
-    else { return XCTFail("预检应失败") }
+    guard case .warning = invalid.start(restarting: original) else { return XCTFail("预检应失败") }
+    XCTAssertEqual(ProcessService.instances(client), [original], "预检失败不能退出应用")
     // 已运行时“启动”不能升级为重启。第一次明确重启时模拟应用取消退出。
-    guard case .info = service.openAndCheck(restarting: nil, progress: { _ in }) else {
+    guard case .info = service.openAndCheck(restarting: nil) else {
       return XCTFail("不应重复启动")
     }
-    guard case .warning = service.openAndCheck(restarting: original, timeout: 1, progress: { _ in })
+    guard case .warning = service.openAndCheck(restarting: original, timeout: 1)
     else {
       return XCTFail("取消退出后不应启动新实例")
     }
     XCTAssertFalse(original.isTerminated)
     XCTAssertEqual(ProcessService.instances(client), [original])
-    let result = service.openAndCheck(restarting: original, timeout: 5, progress: { _ in })
+    let result = service.openAndCheck(restarting: original, timeout: 5)
     guard case .success = result else { return XCTFail("重新启动失败 \(result)") }
     let current = try XCTUnwrap(ProcessService.running(client))
     XCTAssertTrue(original.isTerminated)
     XCTAssertNotEqual(current.processIdentifier, original.processIdentifier)
     XCTAssertEqual(service.state(), .matched)
     // 旧实例的重启请求不能终止新实例。
-    guard case .warning = service.openAndCheck(restarting: original, progress: { _ in }) else {
+    guard case .warning = service.openAndCheck(restarting: original) else {
       return XCTFail("应阻止重启过期实例")
     }
     XCTAssertFalse(current.isTerminated)

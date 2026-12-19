@@ -9,8 +9,6 @@ protocol AppAdapter: Sendable {
 
 /// 静态指定内置适配，不需要注册表和动态加载。
 enum AdapterLayer {
-  static let appNames = CodexAdapter.appNames
-  static let bundleIDs = CodexAdapter.bundleIDs
   static let environmentKeys = [CodexAdapter.nodeProxyKey]
 
   static func match(_ client: Client) -> (any AppAdapter)? {

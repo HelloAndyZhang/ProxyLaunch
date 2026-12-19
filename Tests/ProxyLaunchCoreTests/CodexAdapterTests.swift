@@ -65,11 +65,7 @@ final class CodexAdapterTests: XCTestCase {
       let dir = app.appendingPathComponent("Contents")
       let cli = dir.appendingPathComponent("Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
       try fm.createDirectory(at: cli.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try PropertyListSerialization.data(
-        fromPropertyList: ["CFBundleIdentifier": id, "CFBundlePackageType": "APPL"], format: .xml,
-        options: 0
-      ).write(to: dir.appendingPathComponent("Info.plist"))
-      let client = Client(app: app.resolvingSymlinksInPath())
+      let client = Client(app: app.resolvingSymlinksInPath(), bundleID: id)
       XCTAssertNil(AdapterLayer.match(client))
       try Data().write(to: cli)
       try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli.path)

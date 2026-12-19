@@ -5,6 +5,43 @@ import UniformTypeIdentifiers
 
 private let blue = Color(red: 0.05, green: 0.39, blue: 0.87)
 
+private struct RefreshArrow: View {
+  let spinning: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var angle = 0.0
+
+  var body: some View {
+    Image(systemName: "arrow.clockwise")
+      .rotationEffect(.degrees(angle))
+      .task(id: spinning && !reduceMotion) {
+        guard spinning, !reduceMotion else { return }
+        // 每次只安排一圈，任务结束时让当前这一圈自然转完。
+        while !Task.isCancelled {
+          withAnimation(.linear(duration: 0.65)) { angle += 360 }
+          try? await Task.sleep(for: .milliseconds(650))
+        }
+      }
+  }
+}
+
+private struct RefreshButton: View {
+  let action: @MainActor () async -> Void
+  @State private var refreshing = false
+
+  var body: some View {
+    Button { refreshing = true } label: {
+      RefreshArrow(spinning: refreshing)
+    }
+    .buttonStyle(.plain)
+    .disabled(refreshing)
+    .task(id: refreshing) {
+      guard refreshing else { return }
+      await action()
+      refreshing = false
+    }
+  }
+}
+
 /// 统一两个操作按钮的尺寸，窗口失去焦点时仍保留主按钮的颜色。
 private struct ActionStyle: ButtonStyle {
   let primary: Bool
@@ -52,15 +89,17 @@ struct MainView: View {
     HStack(spacing: 0) {
       sidebar.frame(width: 192).frame(maxHeight: .infinity).background(sidebarColor)
       Rectangle().fill(Color.primary.opacity(0.105)).frame(width: 0.7)
-      if let p = model.selected {
+      if let p = model.library.selected {
         VStack(alignment: .leading, spacing: 0) {
           heading(p)
           controls(p).padding(.top, 20)
-          feedback.padding(.top, 15).padding(.leading, 3)
+          if !model.message.isEmpty {
+            feedback.padding(.top, 15).padding(.leading, 3)
+          }
           Spacer(minLength: 0)
         }.padding(.horizontal, 24).padding(.top, 30).frame(
           maxWidth: .infinity, maxHeight: .infinity
-        ).disabled(model.busy)
+        )
       } else {
         VStack(spacing: 14) {
           Image(systemName: "plus.app").font(.system(size: 38)).foregroundColor(blue)
@@ -71,6 +110,7 @@ struct MainView: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      .disabled(model.activity != nil)
       .foregroundColor(scheme == .dark ? .primary : Color(white: 0.12))
       .background(windowColor).ignoresSafeArea()
       .overlay(
@@ -107,14 +147,8 @@ struct MainView: View {
           width: 29, height: 29)
         Text("ProxyLaunch").font(.system(size: 16, weight: .bold))
       }.padding(.horizontal, 14).padding(.top, 43)
-      HStack {
-        Text("应用列表").font(.system(size: 12, weight: .medium))
-        Spacer()
-        Button(action: model.scan) {
-          Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .medium))
-        }.buttonStyle(.plain)
-          .help("重新查找常用应用").accessibilityLabel("重新查找常用应用")
-      }.foregroundColor(muted).padding(.horizontal, 19).padding(.top, 19).padding(.bottom, 8)
+      Text("应用列表").font(.system(size: 12, weight: .medium))
+        .foregroundColor(muted).padding(.horizontal, 19).padding(.top, 19).padding(.bottom, 8)
       ScrollViewReader { reader in
         ScrollView {
           LazyVStack(spacing: 3) {
@@ -156,10 +190,10 @@ struct MainView: View {
           removePath = model.library.selection
         } label: {
           Image(systemName: "minus").foregroundColor(muted)
-        }.disabled(model.selected == nil)
+        }.disabled(model.library.selected == nil)
           .help("从列表移除").accessibilityLabel("从列表移除")
       }.buttonStyle(.plain).font(.system(size: 13)).padding(.horizontal, 19).frame(height: 49)
-    }.disabled(model.busy)
+    }
   }
 
   private func heading(_ p: Profile) -> some View {
@@ -179,7 +213,11 @@ struct MainView: View {
         model.perform(start: true)
       } label: {
         HStack(spacing: 6) {
-          Image(systemName: model.running ? "arrow.clockwise" : "play.fill")
+          if model.running || model.activity == .launching {
+            RefreshArrow(spinning: model.activity == .launching)
+          } else {
+            Image(systemName: "play.fill")
+          }
           Text(model.running ? "重新启动" : "启动应用")
         }
       }.buttonStyle(ActionStyle(primary: true))
@@ -214,13 +252,9 @@ struct MainView: View {
             Text(verbatim: model.systemPort.map { "127.0.0.1:\($0)" } ?? "未检测到本机代理")
               .font(.system(size: 14, weight: .medium, design: .monospaced))
               .foregroundColor(model.systemPort == nil ? .orange : .primary)
-            Button {
-              model.refresh()
-            } label: {
-              Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.plain).foregroundColor(muted).help("刷新系统代理端口")
-            .accessibilityLabel("刷新系统代理端口")
+            RefreshButton(action: model.refreshPort)
+              .foregroundColor(muted).help("刷新系统代理端口")
+              .accessibilityLabel("刷新系统代理端口")
           } else {
             HStack(spacing: 3) {
               Text("127.0.0.1:").font(.system(.body, design: .monospaced))
@@ -237,11 +271,20 @@ struct MainView: View {
             }.fixedSize()
           }
           Spacer()
-          Button("检测代理") { model.perform(start: false) }.buttonStyle(ActionStyle(primary: false))
+          Button {
+            model.perform(start: false)
+          } label: {
+            Text("检测代理")
+              .opacity(model.activity == .checking ? 0 : 1)
+              .overlay {
+                if model.activity == .checking { ProgressView().controlSize(.small) }
+              }
+          }.buttonStyle(ActionStyle(primary: false))
+            .accessibilityLabel("检测代理")
         }.frame(height: 25)
       }
       Rectangle().fill(Color.primary.opacity(0.105)).frame(height: 0.7)
-      LaunchOptionsView(client: p.client, mode: field(\.launchMode, p))
+      LaunchOptionsView(client: model.client, mode: field(\.launchMode, p))
     }.padding(18).background(
       RoundedRectangle(cornerRadius: 13).fill(Color(nsColor: .controlBackgroundColor))
     )
@@ -250,20 +293,18 @@ struct MainView: View {
   }
   private var feedback: some View {
     HStack(alignment: .top, spacing: 6) {
-      if model.busy {
-        ProgressView().controlSize(.small)
-      } else {
-        Image(
-          systemName: model.tone == .success || model.message.isEmpty
-            ? "checkmark.circle.fill"
-            : model.tone == .caution ? "exclamationmark.triangle.fill" : "info.circle"
-        )
-        .foregroundColor(
-          model.tone == .success ? Color.green : model.tone == .caution ? .orange : muted)
-      }
-      Text(model.message.isEmpty ? "设置已自动保存。" : model.message)
+      Image(
+        systemName: model.tone == .success
+          ? "checkmark.circle.fill"
+          : model.tone == .caution ? "exclamationmark.triangle.fill" : "info.circle"
+      )
+      .foregroundColor(
+        model.tone == .success ? Color.green : model.tone == .caution ? .orange : muted)
+      Text(model.message)
         .font(.callout).foregroundColor(muted).fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
+        // 文案变化时重建可选文本，避免沿用上一条消息的选区和绘制状态。
+        .id(model.message)
       Spacer(minLength: 0)
     }.frame(minHeight: 32, alignment: .top)
   }
@@ -277,7 +318,7 @@ struct MainView: View {
     if panel.runModal() == .OK { model.add(panel.urls) }
   }
   private func drop(_ items: [NSItemProvider]) -> Bool {
-    guard !model.busy else { return false }
+    guard model.activity == nil else { return false }
     for item in items {
       item.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
         guard let data = data, let url = URL(dataRepresentation: data, relativeTo: nil) else {

@@ -2,7 +2,6 @@ import Foundation
 
 /// 将客户端识别、额外环境变量和会话检查放在同一处，避免普通应用触发联网诊断。
 struct CodexAdapter: AppAdapter {
-  static let appNames = ["ChatGPT", "Codex"]
   static let bundleIDs = ["com.openai.codex", "com.openai.chat"]
   static let nodeProxyKey = "NODE_USE_ENV_PROXY"
   let app: URL

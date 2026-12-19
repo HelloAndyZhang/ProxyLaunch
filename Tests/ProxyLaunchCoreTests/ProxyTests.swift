@@ -5,8 +5,9 @@ import XCTest
 
 final class ProxyTests: XCTestCase {
   func testSessionClassification() {
-    let proxy = Proxy(port: 7890, bypass: "localhost,example.test")
-    let chrome = Proxy(port: 7890, bypass: proxy.bypass, chromium: true)
+    let rules = "localhost,example.test"
+    let proxy = Proxy(port: 7890, bypass: rules)
+    let chrome = Proxy(port: 7890, bypass: rules, chromium: true)
     let variables = proxy.env.map { $0.key + "=" + $0.value }.joined(separator: " ")
     let args = chrome.appArguments.joined(separator: " ")
     let configured = variables + " " + args
@@ -57,11 +58,15 @@ final class ProxyTests: XCTestCase {
     ] {
       XCTAssert(!LaunchMode.usesBrowserFlags(bundleID: id))
     }
-    for app in AppDiscoveryService.discover() {
+    let browsers = browserIDs.compactMap {
+      NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
+    }.compactMap(AppDiscoveryService.find)
+    let generic = Client(app: URL(fileURLWithPath: "/Mock Client.app"), bundleID: nil)
+    for app in [generic] + browsers {
       let profile = Profile(app)
       let browser = browserIDs.contains(app.bundleID ?? "")
       XCTAssert(profile.launchMode == .automatic)
-      XCTAssert(profile.proxy(systemPort: 7897)?.chromium == browser)
+      XCTAssert(profile.proxy(for: app, systemPort: 7897)?.chromium == browser)
       XCTAssert(LaunchMode.environment.usesChromium(for: app) == false)
       XCTAssert(LaunchMode.chromium.usesChromium(for: app))
     }

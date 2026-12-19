@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "ProxyLaunch",
-  platforms: [.macOS(.v13)],
+  platforms: [.macOS("13.3")],
   products: [.executable(name: "ProxyLaunch", targets: ["ProxyLaunch"])],
   targets: [
     .target(name: "ProxyLaunchCore"),
