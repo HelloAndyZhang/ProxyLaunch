@@ -4,6 +4,8 @@
 
 ## 快速上手
 
+双击打开 DMG，将 `ProxyLaunch.app` 拖到「应用程序」文件夹。复制完成后推出磁盘映像，从「应用程序」打开 ProxyLaunch。
+
 1. 打开可信且符合单位要求的本机代理服务。ProxyLaunch 不提供代理服务器。
 2. 点左下角「添加应用」，或从访达把一个或多个 `.app` 拖到窗口。列表中的应用按实际路径去重。重新扫描可以找回常用应用。
 3. 在右侧确认端口。所有应用的代理例外统一跟随系统，启动方式默认自动识别。
@@ -100,6 +102,6 @@ swift Tools/Release.swift build
 swift Tools/Release.swift package
 ```
 
-`build` 构建可独立运行的 `build/ProxyLaunch.app`，包括图标、应用信息和本地签名。`package` 会自动执行构建，并在 `dist/` 生成应用包、源码包和 SHA-256 校验文件。源码包解压后可以直接使用上述命令。版本号取自 `Resources/Info.plist`。
+`build` 构建可独立运行的 `build/ProxyLaunch.app`，包括图标、应用信息和本地签名。`package` 自动执行构建，只生成一个分发文件 `dist/ProxyLaunch-<版本号>.dmg`。版本号取自 `Resources/Info.plist`。
 
-发布工具会解压并验证分发包，核对应用的 arm64 架构、可执行权限、签名和归档内容。应用包仅包含应用和中文使用说明，不包含个人配置。默认采用 ad hoc 本地签名，正式分发前可由团队使用 Developer ID 签名并办理 Apple 公证。
+发布工具会检查应用的 arm64 架构、可执行权限和签名，再使用 macOS 自带的 `hdiutil` 创建并验证压缩只读镜像。镜像中包含应用、指向 `/Applications` 的快捷方式和中文使用说明。默认采用 ad hoc 本地签名，正式分发前可由团队使用 Developer ID 签名并办理 Apple 公证。

@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 let fm = FileManager.default
@@ -73,69 +72,39 @@ func buildApp(in work: URL) throws -> URL {
   return app
 }
 
-func archive(_ name: String, files: [String: URL], work: URL) throws -> String {
-  let staging = work.appendingPathComponent(name)
-  let check = work.appendingPathComponent(name + "-check")
-  let zip = work.appendingPathComponent(name + ".zip")
-  for (path, source) in files {
-    let target = staging.appendingPathComponent(path)
-    try fm.createDirectory(
-      at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try fm.copyItem(at: source, to: target)
-  }
-  let entries = try fm.contentsOfDirectory(atPath: staging.path).sorted()
-  try run(
-    "tar",
-    [
-      "-c", "--format", "zip", "--options", "zip:hdrcharset=UTF-8", "--no-mac-metadata",
-      "-f", zip.path, "-C", staging.path,
-    ] + entries)
-  try run("ditto", ["-x", "-k", zip.path, check.path])
-  for (path, original) in files {
-    let item = check.appendingPathComponent(path)
-    if item.pathExtension == "app" {
-      try verify(item)
-    } else if !fm.contentsEqual(atPath: item.path, andPath: original.path) {
-      throw ReleaseError("归档校验失败 \(path)")
-    }
-  }
-  let data = try Data(contentsOf: zip)
-  try data.write(to: dist.appendingPathComponent(zip.lastPathComponent), options: .atomic)
-  let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-  return "\(hash)  \(zip.lastPathComponent)\n"
-}
-
 func package(_ app: URL, in work: URL) throws {
   guard
     let version = Bundle(url: app)?.object(forInfoDictionaryKey: "CFBundleShortVersionString")
       as? String
   else { throw ReleaseError("无法读取应用版本") }
-  let name = "ProxyLaunch-\(version)"
+
+  // 仅将应用、安装快捷方式和使用说明放入镜像。
+  let staging = work.appendingPathComponent("ProxyLaunch")
+  try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+  try fm.copyItem(at: app, to: staging.appendingPathComponent(app.lastPathComponent))
+  try fm.createSymbolicLink(
+    atPath: staging.appendingPathComponent("Applications").path,
+    withDestinationPath: "/Applications")
+  try fm.copyItem(
+    at: root.appendingPathComponent("Docs/" + guide), to: staging.appendingPathComponent(guide))
+
+  // 在临时目录生成并校验压缩只读镜像，成功后再替换同版本的发布包。
+  let image = work.appendingPathComponent("ProxyLaunch-\(version).dmg")
+  try run(
+    "hdiutil",
+    [
+      "create", "-volname", "ProxyLaunch", "-srcfolder", staging.path, "-fs", "HFS+",
+      "-format", "UDZO", image.path,
+    ])
+  try run("hdiutil", ["verify", image.path])
   try fm.createDirectory(at: dist, withIntermediateDirectories: true)
-  // Only include project sources and the explicitly listed resources.
-  var sources = [String: URL]()
-  for path in ["Package.swift", ".gitignore", "README.md", "Resources/Info.plist", "Docs/" + guide]
-  {
-    sources[path] = root.appendingPathComponent(path)
+  let output = dist.appendingPathComponent(image.lastPathComponent)
+  if fm.fileExists(atPath: output.path) {
+    _ = try fm.replaceItemAt(output, withItemAt: image)
+  } else {
+    try fm.moveItem(at: image, to: output)
   }
-  for folder in ["Sources", "Tests", "Tools"] {
-    let dir = root.appendingPathComponent(folder)
-    for path in try fm.subpathsOfDirectory(atPath: dir.path) where path.hasSuffix(".swift") {
-      let file = dir.appendingPathComponent(path)
-      guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-        continue
-      }
-      sources[folder + "/" + path] = file
-    }
-  }
-  let binary = try archive(
-    name + "-macOS-arm64",
-    files: [app.lastPathComponent: app, guide: root.appendingPathComponent("Docs/" + guide)],
-    work: work)
-  let source = try archive(name + "-source", files: sources, work: work)
-  try (binary + source).write(
-    to: dist.appendingPathComponent(name + "-SHA256.txt"), atomically: true, encoding: .utf8)
-  print(binary + source, terminator: "")
+  print("已打包 \(output.path)")
 }
 
 func release() throws {
