@@ -12,16 +12,18 @@ final class LibraryTests: XCTestCase {
     super.tearDown()
   }
 
-  func testNoAppsAddedWithoutSavedLibrary() {
+  func testLoadingMissingOrInvalidLibraryLeavesPreferencesUnchanged() {
     XCTAssertEqual(Library.load(prefs), Library())
     let original = Data("invalid".utf8)
     prefs.set(original, forKey: "library")
-    var library = Library.load(prefs)
-    XCTAssertEqual(library, Library())
-    library.add([generic])
-    library.save(prefs)
-    XCTAssertEqual(prefs.data(forKey: "library.unreadable"), original)
-    XCTAssertEqual(Library.load(prefs), library)
+    XCTAssertEqual(Library.load(prefs), Library())
+    XCTAssertEqual(prefs.data(forKey: "library"), original)
+    XCTAssertNil(prefs.object(forKey: "library.unreadable"))
+
+    let existing = Data("existing".utf8)
+    prefs.set(existing, forKey: "library.unreadable")
+    XCTAssertEqual(Library.load(prefs), Library())
+    XCTAssertEqual(prefs.data(forKey: "library.unreadable"), existing)
   }
 
   func testSystemExceptionsAreNeverStored() throws {

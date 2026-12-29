@@ -17,12 +17,8 @@ package struct Library: Codable, Equatable {
     if path == selection { selection = profiles.first?.id ?? "" }
   }
   package static func load(_ prefs: UserDefaults = .standard) -> Library {
-    guard let stored = prefs.object(forKey: "library") else { return Library() }
-    if let data = stored as? Data, let value = try? JSONDecoder().decode(Self.self, from: data) {
-      return value
-    }
-    prefs.set(stored, forKey: "library.unreadable")
-    return Library()
+    guard let data = prefs.data(forKey: "library") else { return Library() }
+    return (try? JSONDecoder().decode(Self.self, from: data)) ?? Library()
   }
   package func save(_ prefs: UserDefaults = .standard) {
     if let data = try? JSONEncoder().encode(self) { prefs.set(data, forKey: "library") }
