@@ -1,4 +1,4 @@
-ProxyLaunch 1.0.20   |   Apple 芯片 Mac   |   macOS 13.3 或更高版本
+ProxyLaunch 1.0.33   |   Apple 芯片 Mac   |   macOS 13.3 或更高版本
 
 开始使用
 1. 双击打开 DMG，将 ProxyLaunch.app 拖到「应用程序」文件夹，复制完成后推出磁盘映像。启动公司允许使用的本机代理服务。小盾牌可以保持运行。
