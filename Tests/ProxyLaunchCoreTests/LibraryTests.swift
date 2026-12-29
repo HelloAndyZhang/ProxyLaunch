@@ -4,7 +4,7 @@ import XCTest
 @testable import ProxyLaunchCore
 
 final class LibraryTests: XCTestCase {
-  private let generic = Client(app: URL(fileURLWithPath: "/Mock Client.app"), bundleID: nil)
+  private let generic = Client(app: Bundle.main.bundleURL, bundleID: nil)
   private let suite = "local.proxylaunch.tests.\(UUID().uuidString)"
   private lazy var prefs = UserDefaults(suiteName: suite)!
   override func tearDown() {
@@ -65,10 +65,13 @@ final class LibraryTests: XCTestCase {
     library.profiles[0].autoPort = false
     library.profiles[0].manualPort = "7890"
     library.profiles[0].launchMode = .chromium
+    XCTAssertFalse(library.profiles[0].cuaProxy)
+    library.profiles[0].cuaProxy = true
     library.save(prefs)
     XCTAssert(Library.load(prefs) == library)
     let saved = try XCTUnwrap(Library.load(prefs).selected)
     let config = try XCTUnwrap(saved.proxy(for: generic, systemPort: 8888, systemBypass: "system.test"))
+    XCTAssertFalse(config.cuaProxy)
     XCTAssertEqual(config.port, 7890)
     XCTAssertEqual(config.env["NO_PROXY"], "system.test")
     XCTAssertEqual(config.appArguments.last, "--proxy-bypass-list=system.test")

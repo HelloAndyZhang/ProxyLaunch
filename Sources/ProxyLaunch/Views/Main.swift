@@ -265,7 +265,7 @@ struct MainView: View {
       })
   }
   private func controls(_ p: Profile) -> some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: model.client?.supportsCodexProxy == true ? 12 : 16) {
       VStack(alignment: .leading, spacing: 11) {
         HStack {
           Text("本机 HTTP 代理").font(.system(size: 14, weight: .semibold))
@@ -310,14 +310,30 @@ struct MainView: View {
             .accessibilityLabel("检测代理")
         }.frame(height: 25)
       }
-      Rectangle().fill(Color.primary.opacity(0.105)).frame(height: 0.7)
+      settingsDivider
       LaunchOptionsView(client: model.client, mode: field(\.launchMode, p))
+      if model.client?.supportsCodexProxy == true {
+        settingsDivider
+        HStack {
+          Text("Computer Use 代理").font(.system(size: 14, weight: .semibold))
+          Spacer()
+          Toggle("Computer Use 代理", isOn: field(\.cuaProxy, p))
+            .labelsHidden().toggleStyle(.switch).tint(blue).controlSize(.small)
+            .accessibilityHint("按应用保存，下次启动生效")
+        }
+        .help("按应用保存。更改后请重新启动正在运行的客户端。关闭后，客户端会在同步插件时恢复默认变量列表。")
+      }
     }.padding(18).background(
       RoundedRectangle(cornerRadius: 13).fill(Color(nsColor: .controlBackgroundColor))
     )
     .overlay(
       RoundedRectangle(cornerRadius: 13).stroke(Color.primary.opacity(0.105), lineWidth: 0.8))
   }
+
+  private var settingsDivider: some View {
+    Rectangle().fill(Color.primary.opacity(0.105)).frame(height: 1)
+  }
+
   private var feedback: some View {
     HStack(alignment: .top, spacing: 6) {
       StatusIcon(tone: model.tone).foregroundColor(muted)

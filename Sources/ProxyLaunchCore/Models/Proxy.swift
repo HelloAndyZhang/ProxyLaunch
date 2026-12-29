@@ -2,13 +2,16 @@ import Foundation
 
 package struct Proxy: Sendable {
   package let port: Int
+  let cuaProxy: Bool
   let chromium: Bool
   let exceptions: [String]
   let browserExceptions: [String]
 
   init(
-    port: Int, bypass: String = ProxyService.systemBypass, chromium: Bool = false
+    port: Int, bypass: String = ProxyService.systemBypass, chromium: Bool = false,
+    cuaProxy: Bool = false
   ) {
+    self.cuaProxy = cuaProxy
     self.port = port
     self.chromium = chromium
     let rules = bypass.components(separatedBy: CharacterSet(charactersIn: ",，;； \n\t\r"))

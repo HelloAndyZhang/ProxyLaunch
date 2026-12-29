@@ -36,6 +36,16 @@
 
 选中运行中的应用、切回窗口或修改配置时，ProxyLaunch 会自动核对本机进程的代理配置和启动方式。Codex 会话后台的代理缺失、地址不匹配或无法读取会优先显示。
 
+## Computer Use 代理
+
+带内置 Codex CLI 的 ChatGPT 和 Codex 在「启动方式」下方单独一行显示「Computer Use 代理」。开关按应用保存，默认关闭。开启后重新启动客户端，在 Codex 中操作 Chrome，再切回 ProxyLaunch 查看原有状态提示。检测仅核对 Computer Use 进程收到的环境变量。
+
+开启后，ProxyLaunch 通过本次启动的主进程日志确认内置插件同步完成。如果窗口获得焦点又触发了同步，会等这轮同步完成。尚未看到会话选择运行路径的日志时，会为排队的同步预留 3 秒，整个启动检查最多等待 30 秒。随后，ProxyLaunch 向 Computer Use 插件 .mcp.json 的 cua_repl.env_vars 追加缺少的代理变量名，每次启动最多写入一次。地址、端口和例外仍由进程环境提供。未确认同步完成、插件版本不唯一或配置异常时，会提示并跳过写入。
+
+关闭开关后，请重新启动客户端。ProxyLaunch 会跳过插件配置，由客户端在启动时同步内置插件并恢复默认变量列表。如果未登录或同步失败，之前追加的变量名可能暂时保留。
+
+退出客户端时保留配置。共用同一缓存的其他进程也可能从各自环境继承代理变量。运行期间如果客户端重新生成清单，ProxyLaunch 不会自动补写，下次启动时重新检查。
+
 ## Codex 技能
 
 开启小盾牌后，即使网页已经在 Chrome 中打开，Computer Use 的浏览器接口也可能在连接标签页或读取页面时超时。因此，[proxy-launch 技能](skills/proxy-launch/SKILL.md) 默认使用**原生应用控制**，通过 macOS 辅助功能直接操作 Chrome 窗口，复用已有登录状态查询后台、读取网页或填写表单。
@@ -80,6 +90,7 @@ ProxyLaunch/
 │       │   └── SystemProxy.swift      # 系统代理和端口检测
 │       ├── Integrations/              # 应用集成与适配
 │       │   ├── Adapter.swift          # 应用适配协议和匹配入口
+│       │   ├── CuaProxy.swift         # Computer Use 代理参数
 │       │   └── Codex.swift            # Codex 专属逻辑
 │       └── Storage/                   # 本地应用列表与偏好设置
 ├── Tests/

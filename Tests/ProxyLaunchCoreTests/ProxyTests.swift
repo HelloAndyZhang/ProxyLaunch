@@ -61,7 +61,7 @@ final class ProxyTests: XCTestCase {
     let browsers = browserIDs.compactMap {
       NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
     }.compactMap(AppDiscoveryService.find)
-    let generic = Client(app: URL(fileURLWithPath: "/Mock Client.app"), bundleID: nil)
+    let generic = Client(app: Bundle.main.bundleURL, bundleID: nil)
     for app in [generic] + browsers {
       let profile = Profile(app)
       let browser = browserIDs.contains(app.bundleID ?? "")

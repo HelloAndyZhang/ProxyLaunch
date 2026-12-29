@@ -8,15 +8,19 @@ struct LaunchOptionsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text("启动方式").font(.system(size: 14, weight: .semibold))
+      HStack(alignment: .firstTextBaseline, spacing: 12) {
+        Text("启动方式").font(.system(size: 14, weight: .semibold)).fixedSize()
+        Text(hint).font(.callout).foregroundColor(.secondary)
+          .multilineTextAlignment(.trailing)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+      }
       Picker("启动方式", selection: $mode) {
         Text("自动识别").tag(LaunchMode.automatic)
         Text("环境变量").tag(LaunchMode.environment)
         Text("Chromium 参数").tag(LaunchMode.chromium)
       }.labelsHidden().pickerStyle(.segmented).controlSize(.large)
         .frame(maxWidth: .infinity)
-      Text(hint).font(.callout).foregroundColor(.secondary).fixedSize(
-        horizontal: false, vertical: true)
     }
   }
 

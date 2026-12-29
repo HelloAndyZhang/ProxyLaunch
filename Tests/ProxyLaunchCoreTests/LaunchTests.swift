@@ -5,7 +5,7 @@ import XCTest
 
 final class LaunchTests: XCTestCase {
   func testProxyFeedback() {
-    let client = Client(app: URL(fileURLWithPath: "/Applications/Mock.app"), bundleID: nil)
+    let client = Client(app: Bundle.main.bundleURL, bundleID: nil)
     let service = LaunchService(client: client, proxy: Proxy(port: 7890, bypass: ""))
     XCTAssertEqual(service.status(for: .matched), ProxyStatus(title: "代理配置正常", tone: .success))
     XCTAssertEqual(
@@ -99,6 +99,27 @@ final class LaunchTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(100))
     }
     XCTAssertTrue(current.isTerminated)
+  }
+
+  func testDisabledCuaLeavesManifestToClient() throws {
+    let client = try makeFixture()
+    let home = client.app.deletingLastPathComponent()
+    let version = home.appendingPathComponent(
+      "plugins/cache/openai-bundled/unified-computer-use/42")
+    try FileManager.default.createDirectory(at: version, withIntermediateDirectories: true)
+    let file = version.appendingPathComponent(".mcp.json")
+    let original = Data(#"{"mcpServers":{"cua_repl":{"env_vars":["HTTP_PROXY"]}}}"#.utf8)
+    try original.write(to: file)
+    let adapter = CodexAdapter(
+      app: client.app, cli: client.app.appendingPathComponent("Contents/MacOS/fixture-worker"),
+      home: home)
+    let service = LaunchService(
+      client: client, proxy: Proxy(port: 7890, cuaProxy: false), adapter: adapter)
+
+    // 模拟客户端不执行插件同步。关闭时无需等待同步，也不应自行移除变量。
+    let result = service.openAndCheck(restarting: nil, timeout: 1)
+    XCTAssertEqual(result, .status(service.status(for: .matched)))
+    XCTAssertEqual(try Data(contentsOf: file), original)
   }
 
   func testLaunchAndBackendInheritance() throws {

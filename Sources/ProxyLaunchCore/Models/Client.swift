@@ -5,5 +5,6 @@ package struct Client: Equatable, Identifiable, Sendable {
   package let app: URL
   package var id: String { app.path }
   package var name: String { app.deletingPathExtension().lastPathComponent }
+  package var supportsCodexProxy: Bool { CodexAdapter.match(self) != nil }
   let bundleID: String?
 }

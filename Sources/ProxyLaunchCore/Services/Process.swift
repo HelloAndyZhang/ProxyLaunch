@@ -2,6 +2,7 @@ import AppKit
 
 enum SessionState: Equatable {
   case matched, bypassChanged, proxyMissing, proxyMismatch, modeMismatch, unreadable, absent, other
+  case cuaPending, cuaMissing
   case pending(String)
   case issue(String)
 }

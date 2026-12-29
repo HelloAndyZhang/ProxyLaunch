@@ -86,7 +86,28 @@ package struct LaunchService: Sendable {
     guard ProcessService.running(client) == nil else {
       return .info("应用已在运行，未重复启动。请确认当前配置。")
     }
+    let start = Date()
     guard launch() else { return .warning("启动失败。请确认应用可以从访达正常打开。") }
+
+    // 关闭时由客户端在启动同步中恢复清单，ProxyLaunch 不读写插件文件。
+    if proxy.cuaProxy, let codex = adapter as? CodexAdapter {
+      // 启动检查只等待本次插件同步完成，后续状态检查不执行配置操作。
+      let deadline = ProcessInfo.processInfo.systemUptime + timeout
+      let startup = CuaStartup(since: start)
+      while true {
+        if ProcessService.competing(client) { return launchResult(.other) }
+        if let app = ProcessService.running(client), startup.ready(pid: app.processIdentifier) {
+          guard !app.isTerminated, codex.configureCua() else {
+            return .warning("未能配置 Computer Use 代理，请检查插件版本和目录权限。")
+          }
+          break
+        }
+        guard ProcessInfo.processInfo.systemUptime < deadline else {
+          return .warning("未确认本次内置插件同步完成，未写入 Computer Use 代理变量。")
+        }
+        Thread.sleep(forTimeInterval: 0.2)
+      }
+    }
 
     var result = state()
     for _ in 0..<30 {
@@ -102,6 +123,12 @@ package struct LaunchService: Sendable {
 
   func status(for state: SessionState) -> ProxyStatus {
     switch state {
+    case .cuaPending:
+      return ProxyStatus(title: "等待 Computer Use 进程启动", tone: .info)
+    case .cuaMissing:
+      return ProxyStatus(
+        title: "Computer Use 代理未生效", tone: .caution,
+        detail: "请检查 Computer Use 插件是否兼容，其他进程的代理设置不受影响。")
     case .matched: return ProxyStatus(title: "代理配置正常", tone: .success)
     case .pending(let message):
       return ProxyStatus(title: "等待会话启动", tone: .info, detail: message)

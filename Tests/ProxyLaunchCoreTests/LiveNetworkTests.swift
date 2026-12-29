@@ -22,7 +22,12 @@ final class LiveNetworkTests: XCTestCase {
     XCTAssertEqual(service.environment["NODE_USE_ENV_PROXY"], "1")
     let result = service.diagnose()
     guard case .success = result else { return XCTFail("联网诊断失败 \(result)") }
-    if ProcessService.running(client) != nil {
+    if let app = ProcessService.running(client) {
+      if proxy.cuaProxy, let launched = app.launchDate {
+        XCTAssertTrue(
+          CuaStartup(since: launched).ready(pid: app.processIdentifier),
+          "未找到当前客户端的启动插件同步完成标记")
+      }
       XCTAssertEqual(service.state(), .matched, "当前客户端的代理配置与启动器不一致")
     }
   }

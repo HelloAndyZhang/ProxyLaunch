@@ -14,6 +14,20 @@ struct CodexAdapter: AppAdapter {
     return env
   }
 
+  static let defaultHome =
+    ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) }
+    ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
+  var home = Self.defaultHome
+
+  func configureCua() -> Bool {
+    do {
+      try CuaProxy.apply(home: home, app: app)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   static func match(_ client: Client) -> CodexAdapter? {
     guard let id = client.bundleID, bundleIDs.contains(id) else { return nil }
     let cli = client.app.appendingPathComponent(
@@ -86,6 +100,7 @@ struct CodexAdapter: AppAdapter {
     let listing = run("/bin/ps", ["-axww", "-o", "pid=,ppid=,comm="]).text
     var parents = [pid_t: pid_t]()
     var servers = Set<pid_t>()
+    var workers = [pid_t]()
     var helpers = Set<pid_t>()
     for row in listing.split(separator: "\n") {
       let fields = row.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
@@ -99,6 +114,11 @@ struct CodexAdapter: AppAdapter {
       {
         helpers.insert(pid)
       }
+      if process.proxy.cuaProxy
+        && command == app.path + "/Contents/Resources/cua_node/bin/node_repl"
+      {
+        workers.append(pid)
+      }
       if command == cli.path {
         let args = run("/bin/ps", ["-ww", "-p", String(pid), "-o", "args="]).text
         if args.split(whereSeparator: { $0.isWhitespace }).contains("app-server") {
@@ -110,7 +130,7 @@ struct CodexAdapter: AppAdapter {
       root: root, servers: servers, parents: parents)
     let hosts = helpers.intersection(matches.compactMap { parents[$0] })
     matches.formUnion(hosts)
-    return Self.sessionState(
+    let result = Self.sessionState(
       main: mainState,
       backends: matches.map { pid in
         process.inspect(pid, backend: true) { fields in
@@ -118,6 +138,33 @@ struct CodexAdapter: AppAdapter {
             ? Self.checkNode(fields) : nil
         }
       })
+    guard process.proxy.cuaProxy, result == .matched || result == .bypassChanged else {
+      return result
+    }
+    let snapshots = workers.filter { parents[$0].map(matches.contains) == true }.map {
+      run("/bin/ps", ["eww", "-p", String($0), "-o", "command="]).text
+    }
+    return Self.cuaState(snapshots, process: process, base: result)
+  }
+
+  static func cuaState(_ snapshots: [String], process: ProcessService, base: SessionState)
+    -> SessionState
+  {
+    var cuaFound = false
+    var result = base
+    for snapshot in snapshots {
+      // cua_repl 和普通 node_repl 共用可执行文件，只检查带 CUA 标记的进程。
+      let fields = snapshot.split(whereSeparator: { $0.isWhitespace })
+      guard fields.contains(where: { $0.hasPrefix("CUA_REPL_ENABLED_SURFACES=") }) else { continue }
+      cuaFound = true
+      let state = process.classify(snapshot, backend: true, extraCheck: checkNode)
+      if state == .bypassChanged {
+        result = state
+        continue
+      }
+      if state != .matched { return .cuaMissing }
+    }
+    return cuaFound ? result : .cuaPending
   }
 
   // 排除工具自行启动的嵌套会话，避免它们的环境变量影响主会话判断。
