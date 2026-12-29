@@ -13,7 +13,7 @@
 
 重新启动前会先检测代理。检测通过后，ProxyLaunch 只向选中的应用实例请求正常退出，等待退出后再启动并复查配置。请在目标应用中处理保存提示。若应用拒绝退出、30 秒内未退出或实例已变化，本次重启停止，不会强制结束进程。
 
-移除条目只删除启动器保存的选项。平时退出 ProxyLaunch 不会终止其他应用。如需恢复原来的启动方式，完全退出目标应用后直接打开它即可。
+移除条目只删除启动器保存的选项。平时退出 ProxyLaunch 不会终止其他应用。如需恢复原来的启动方式，完全退出目标应用后直接打开它即可。已安装的全局 node_repl 钩子需单独移除。
 
 窗口默认尺寸和最小尺寸均为 710 × 440。拖动窗口边缘或角落可调整宽度和高度，macOS 会自动记住窗口位置和尺寸。
 
@@ -46,28 +46,23 @@
 
 退出客户端时保留配置。共用同一缓存的其他进程也可能从各自环境继承代理变量。运行期间如果客户端重新生成清单，ProxyLaunch 不会自动补写，下次启动时重新检查。
 
-## Codex 技能
+## node_repl 代理
 
-开启小盾牌后，即使网页已经在 Chrome 中打开，Computer Use 的浏览器接口也可能在连接标签页或读取页面时超时。因此，[proxy-launch 技能](skills/proxy-launch/SKILL.md) 默认使用**原生应用控制**，通过 macOS 辅助功能直接操作 Chrome 窗口，复用已有登录状态查询后台、读取网页或填写表单。
+在 ChatGPT 或 Codex 的设置卡片中，找到「node_repl 代理」。点击「安装」将钩子写入 `$CODEX_HOME/hooks.json`（默认 `~/.codex/hooks.json`）。使用同一配置目录的客户端和 CLI 共享这些钩子。
 
-操作 Chrome 无需安装 ProxyLaunch 应用，也无需调整小盾牌、TUN 或系统代理设置。
+安装后按钮变为「移除」，钩子的信任状态以 Codex 为准。首次安装或定义变化后，请在 Codex「设置 → 钩子」或 CLI 的 `/hooks` 中审查并信任三项 ProxyLaunch 钩子，再新建会话。
 
-在项目根目录运行以下命令安装或更新技能，然后新建 Codex 会话。
+[官方 MCP 工具钩子](https://learn.chatgpt.com/zh-Hans/docs/hooks) 复用已连接的 `node_repl.js`。每次调用前，`PreToolUse` 读取 macOS 系统代理，优先使用本机 HTTPS 代理端口，其次使用 HTTP 端口。仅支持 `127.0.0.1` 或 `localhost`，遵循系统域名例外，忽略应用的手动端口。钩子调用 Node.js 的 `setGlobalProxyFromEnv` 设置默认网络客户端，保留用户代码的顶层变量。正常完成后由 `PostToolUse` 恢复。若调用抛错，主会话每轮结束时的 `Stop` 或下次调用前会恢复遗留设置。
 
-```sh
-mkdir -p "$HOME/.agents/skills"
-cp -R skills/proxy-launch "$HOME/.agents/skills/"
-```
+系统代理不可用时会提示并沿用原网络设置。钩子未受信任、执行失败或请求使用自定义网络客户端时，流量可能直连。这些钩子不影响 Computer Use 或独立浏览器。
 
-可以对 Codex 说「用 `$proxy-launch` 在 Chrome 已登录的后台查看今天的订单总数」。网站能否访问仍取决于 Chrome 当前的网络和账号权限。
+显示「配置不完整」时，部分钩子可能仍在运行。点击「修复」可补齐缺项、恢复默认定义并去重。修复后请检查 Codex 中的信任状态。右侧显示「读取失败」时，请检查 `hooks.json` 的内容和权限。
 
-普通 `node_repl` 访问外网前或外网请求超时后，技能会指导 Codex 同步配置并调用 `initProxy()`。它沿用已保存的开关，只影响当前 Node 会话。Computer Use 操作 Chrome 时跳过这一步。
-
-[Node 代理](skills/proxy-launch/references/proxy.md) 默认关闭，需要 Swift 工具链、本机 HTTP 代理和支持 `http.setGlobalProxyFromEnv` 的 Node 运行环境。在 ProxyLaunch 中添加 `/Applications/ChatGPT.app` 并配置端口后，可对 Codex 说「用 `$proxy-launch` 开启并验证 `node_repl` 代理」。
+点击「移除」可清除能识别的 ProxyLaunch 代理钩子。修复和移除都会保留同组的其他钩子。更改后请新建会话。直接启动客户端、移除应用条目或退出 ProxyLaunch 都不会移除全局钩子。卸载前如需停用，请先点击「移除」。
 
 ## 项目结构
 
-项目使用 Swift Package Manager，应用、测试和发布工具均使用 Swift 编写，无第三方包依赖。
+项目使用 Swift Package Manager，无第三方包依赖。MCP 钩子的 JavaScript 在客户端内置的 Node.js 中执行。
 
 ```text
 ProxyLaunch/
@@ -91,13 +86,13 @@ ProxyLaunch/
 │       ├── Integrations/              # 应用集成与适配
 │       │   ├── Adapter.swift          # 应用适配协议和匹配入口
 │       │   ├── CuaProxy.swift         # Computer Use 代理参数
+│       │   ├── NodeReplHooks.swift    # 普通 node_repl 的 MCP 工具钩子
 │       │   └── Codex.swift            # Codex 专属逻辑
 │       └── Storage/                   # 本地应用列表与偏好设置
 ├── Tests/
 │   ├── ProxyLaunchCoreTests/          # XCTest 测试
 │   └── Fixtures/                      # 用于验证启动与子进程继承的模拟客户端
 ├── Resources/                         # macOS 应用的 Info.plist
-├── skills/proxy-launch/               # 可独立安装的 Codex 技能
 ├── Tools/                             # 图标生成、构建、签名与分发
 └── Docs/                              # 使用说明
 ```

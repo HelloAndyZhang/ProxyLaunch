@@ -23,6 +23,8 @@ final class LauncherViewModel: ObservableObject {
   @Published var candidates = [Int]()
   @Published private(set) var systemPort: Int?
   @Published private(set) var client: Client?
+  @Published private(set) var nodeReplState: NodeReplHooks.State?
+  private let nodeReplHooks = NodeReplHooks()
   @Published private var instance: NSRunningApplication?
   private var portScanStarted = false
   private var inspection: Task<Void, Never>?
@@ -47,6 +49,9 @@ final class LauncherViewModel: ObservableObject {
     let previous = instance
     let previousPort = systemPort
     client = library.selected?.client
+    if client?.supportsCodexProxy == true {
+      nodeReplState = try? nodeReplHooks.state()
+    }
     instance = client.flatMap(ProcessService.running)
     systemPort = ProxyService.systemPort
     if previous != instance || previousPort != systemPort { clearFeedback() }
@@ -74,6 +79,17 @@ final class LauncherViewModel: ObservableObject {
   func refreshPort() async {
     refresh()
     await inspection?.value
+  }
+
+  func setNodeReplInstalled(_ installed: Bool) {
+    do {
+      try nodeReplHooks.setEnabled(installed)
+      nodeReplState = try nodeReplHooks.state()
+      report("", .info)
+    } catch {
+      nodeReplState = try? nodeReplHooks.state()
+      report("未能更新 hooks.json。请检查文件内容、权限和其他程序的修改。", .caution)
+    }
   }
 
   func findPorts() {

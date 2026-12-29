@@ -42,7 +42,7 @@ private struct RefreshButton: View {
   }
 }
 
-/// 统一两个操作按钮的尺寸，窗口失去焦点时仍保留主按钮的颜色。
+/// 统一操作按钮的尺寸，窗口失去焦点时仍保留主按钮的颜色。
 private struct ActionStyle: ButtonStyle {
   let primary: Bool
   @Environment(\.isEnabled) private var enabled
@@ -322,6 +322,12 @@ struct MainView: View {
             .accessibilityHint("按应用保存，下次启动生效")
         }
         .help("按应用保存。更改后请重新启动正在运行的客户端。关闭后，客户端会在同步插件时恢复默认变量列表。")
+        settingsDivider
+        HStack {
+          Text("node_repl 代理").font(.system(size: 14, weight: .semibold))
+          Spacer()
+          nodeReplControls
+        }
       }
     }.padding(18).background(
       RoundedRectangle(cornerRadius: 13).fill(Color(nsColor: .controlBackgroundColor))
@@ -332,6 +338,33 @@ struct MainView: View {
 
   private var settingsDivider: some View {
     Rectangle().fill(Color.primary.opacity(0.105)).frame(height: 1)
+  }
+
+  private var nodeReplControls: some View {
+    let remove = Button("移除") { model.setNodeReplInstalled(false) }
+      .help("移除全局的 ProxyLaunch 代理钩子，保留其他钩子")
+    return HStack(spacing: 10) {
+      switch model.nodeReplState {
+      case .absent:
+        Button("安装") { model.setNodeReplInstalled(true) }
+          .buttonStyle(ActionStyle(primary: false))
+          .help("为共用此配置目录的 Codex 客户端和 CLI 安装代理钩子")
+      case .installed:
+        remove.buttonStyle(ActionStyle(primary: false))
+      case .incomplete:
+        Text("配置不完整").foregroundColor(.orange)
+          .help("部分钩子仍可能运行。请修复或移除剩余的代理钩子。")
+        Button("修复") { model.setNodeReplInstalled(true) }
+          .buttonStyle(ActionStyle(primary: false))
+          .help("补齐缺失的钩子、还原已修改的定义，并移除重复项")
+        remove.buttonStyle(.plain).foregroundColor(muted)
+      case nil:
+        Label("读取失败", systemImage: "exclamationmark.triangle.fill")
+          .foregroundColor(.orange)
+          .help("无法读取 hooks.json，请检查文件内容和权限。")
+      }
+    }
+    .font(.callout).frame(height: 25)
   }
 
   private var feedback: some View {

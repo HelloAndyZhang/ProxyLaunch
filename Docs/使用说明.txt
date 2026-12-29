@@ -15,6 +15,12 @@ Computer Use 代理
 
 退出客户端时保留配置。共用同一缓存的其他进程也可能从各自环境继承代理变量。运行期间如果客户端重新生成清单，ProxyLaunch 不会自动补写，下次启动时重新检查。
 
+node_repl 代理
+在 ChatGPT 或 Codex 的设置卡片中找到「node_repl 代理」。点击「安装」将钩子写入当前 Codex 配置目录的 hooks.json，默认路径为 ~/.codex/hooks.json。共用同一目录的客户端和 CLI 共享这些钩子。安装后按钮变为「移除」，钩子的信任状态以 Codex 为准。首次安装或钩子定义变更后，请在 Codex「设置 → 钩子」或 CLI 的 /hooks 中审查并信任 ProxyLaunch 的 PreToolUse、PostToolUse 和 Stop，再新开会话。
+每次普通 node_repl 调用前读取 macOS 系统本机代理和域名例外，忽略应用的手动端口。正常结束后恢复网络设置。代码抛错时，在主会话本轮结束或下次调用前恢复。系统代理不可用、钩子未运行或请求使用自定义网络客户端时可能直连。
+看到「配置不完整」时，部分钩子可能仍在运行。点击「修复」可补齐缺项、恢复默认定义并去重，之后请检查 Codex 中的信任状态。右侧显示「读取失败」时，请检查 hooks.json 的内容和权限。
+点击「移除」可清除能识别的 ProxyLaunch 代理钩子，保留同组的其他钩子。更改后请新开会话。直接启动客户端、移除应用或退出 ProxyLaunch 不会移除全局钩子，卸载前如需停用，请先点击「移除」。
+
 常见问题
 • 窗口默认尺寸和最小尺寸均为 710 × 440。拖动窗口边缘或角落可调整宽度和高度，macOS 会自动记住窗口位置和尺寸。
 • Chrome、Edge、Brave、Chromium 和带内置 Codex 的 ChatGPT、Codex 客户端默认同时使用环境变量和 Chromium 代理参数。Computer Use 操作独立的 Chrome 时，请单独为 Chrome 配置代理。Cursor、VS Code 和其他应用默认使用环境变量。
